@@ -99,7 +99,7 @@ export default function Transactions({ rows, selectedMonth, onAdd, onEdit, onDel
       if (file.size > 1024 * 1024) throw new Error('Die CSV-Datei darf maximal 1 MB groß sein.');
       const imported = parseTransactionsCsv(await file.text());
       if (imported.length === 0) throw new Error('Die CSV-Datei enthält keine Buchungen.');
-      const { added, skipped } = onImport(imported);
+      const { added, skipped } = await onImport(imported);
       setImportMessage(`${added} Buchung(en) importiert. ${skipped} bereits vorhandene Buchung(en) übersprungen.`);
     } catch (error) {
       setImportMessage(`Import fehlgeschlagen: ${error.message}`);

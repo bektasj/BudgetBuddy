@@ -1,87 +1,346 @@
-# BudgetBuddy – digitaler Budget- und Ausgabenplaner
+BudgetBuddy – digitaler Budget- und Ausgabenplaner
 
-Eine kleine Single-Page-Webanwendung mit React, JavaScript, HTML und CSS, entwickelt als Studienprojekt im Modul **Web-Programmierung**.
+Studienprojekt im Modul Web-Programmierung (DHBW)
+Technologien: React · JavaScript · HTML · CSS · Vite · Node.js · Express · SQLite
 
-## 1. Voraussetzungen
+BudgetBuddy ist eine responsive Single-Page-Webanwendung zur Verwaltung persönlicher Einnahmen, Ausgaben und Monatsbudgets. Sie bietet eine Finanzübersicht mit Diagrammen, eine Buchungsverwaltung, CSV-Import und -Export sowie einen Währungsrechner mit externer API. Buchungen und Monatsbudgets werden über ein lokales Node.js-Backend in einer SQLite-Datenbank gespeichert.
 
-- [Node.js](https://nodejs.org/) installiert (laut Vorlesung mindestens Version 24)
-- Visual Studio Code
-- Terminal (in VS Code: **Terminal → Neues Terminal**)
+Hinweis: BudgetBuddy ist ein Studienprojekt und keine produktive Banking-Anwendung. Es besteht keine Verbindung zu Bankkonten; eine Benutzeranmeldung ist nicht vorgesehen. Die SQLite-Datenbank liegt lokal auf dem Rechner, auf dem das Backend läuft.
 
-Prüfen: `node -v` und `npm -v`.
+1. Voraussetzungen
 
-## 2. Starten
+Node.js ab Version 24 und npm (entwickelt und getestet mit Node.js 26 unter Windows)
 
-Den Ordner `BudgetBuddy` in Visual Studio Code öffnen und im Terminal ausführen:
+Aktueller Webbrowser, z. B. Microsoft Edge oder Chrome
 
-```bash
+Optional: Visual Studio Code zur Bearbeitung des Quellcodes
+
+Internetverbindung für die Installation der npm-Pakete und die Wechselkurse der Frankfurter API
+
+Versionen im Terminal überprüfen:
+
+node -v
+npm -v
+
+2. Installation und Start
+
+Repository herunterladen (klonen oder als ZIP herunterladen und entpacken) und den inneren Projektordner BudgetBuddy mit der package.json in Visual Studio Code öffnen.
+
+Windows (PowerShell)
+
+npm.cmd install
+npm.cmd run dev
+
+macOS / Linux
+
 npm install
 npm run dev
-```
 
-Anschließend die im Terminal angezeigte lokale Adresse öffnen (normalerweise `http://localhost:5173/`).
+Mit npm run dev werden über concurrently gleichzeitig gestartet:
 
-## 3. Build testen (wichtig für Prüfung)
+Dienst
 
-```bash
-npm run build
-```
+Standardadresse
 
-Der Befehl erzeugt die für die Bereitstellung benötigten Dateien im Ordner `dist/`.
+Aufgabe
 
-## 4. Funktionen
+React / Vite
 
-- Landingpage mit Erklärung der Anwendung
-- Dashboard: Einnahmen, Ausgaben, Saldo, Restbudget
-- Buchungen (Einnahmen und Ausgaben) hinzufügen, bearbeiten und löschen
-- Suche, Kategorien- und Typfilter für Buchungen
-- Monat auswählen
-- Monatsbudget bearbeiten und speichern
-- Kategorien-Diagramm und Balkendiagramm der letzten sechs Monate
-- Eingabevalidierung und responsive Darstellung für Mobilgeräte
-- Lokales Speichern aller Änderungen mit `localStorage` (keine Datenbank / keine Registrierung)
-- Beispieldaten per Schaltfläche in der linken Navigation zurücksetzen
+http://localhost:5173/
 
-**Wichtig:** Beim ersten Aufruf sind erfundene Demo-Buchungen geladen. Diese sind keine echten Kontodaten. Sämtliche Einträge liegen **nur in diesem Browser und auf diesem Gerät**. Browserdaten löschen bedeutet: lokale Daten gehen verloren. Es gibt keine Synchronisierung oder Bankanbindung.
+Benutzeroberfläche
 
-## 5. Projektstruktur
+Node.js / Express
 
-```text
+http://localhost:3001/
+
+REST-API und SQLite-Zugriff
+
+Die angezeigte Local-Adresse im Terminal öffnen. Für die Buchungsverwaltung z. B. http://localhost:5173/#/transactions verwenden. Beide Prozesse laufen im selben Terminal; mit Strg + C werden sie beendet.
+
+Achtung: Die Ports 5173 und 3001 sollten frei sein. Wenn bereits alte Server laufen, diese vor einem erneuten Start beenden. Weicht Vite auf Port 5174 aus, ist die tatsächliche Adresse im Terminal maßgeblich.
+
+Produktions-Build prüfen
+
+npm.cmd run build
+
+Der Build erstellt das Frontend im Ordner dist/. Dieser Befehl wurde nach der SQLite-Integration erfolgreich getestet. Er startet keinen Backend-Server und ist kein vollständiger Test der Datenbankfunktion. Für die lokale Vorführung mit SQLite weiterhin npm.cmd run dev verwenden. Die Vite-Proxy-Konfiguration gilt für den Entwicklungsserver; eine produktive Bereitstellung von Frontend und Backend müsste separat konfiguriert werden.
+
+3. Funktionsumfang
+
+Bereich
+
+Funktionen
+
+Startseite
+
+Landingpage mit Vorstellung der Anwendung
+
+Dashboard
+
+Einnahmen, Ausgaben, Saldo, verfügbares Budget, Budgetwarnung, Kreis- und Verlaufsdiagramme
+
+Buchungen
+
+Einnahmen/Ausgaben erstellen, suchen, nach Typ/Kategorie filtern, bearbeiten und löschen
+
+CSV
+
+Buchungen importieren und aktuell gefilterte Buchungen exportieren (Excel-kompatibel, Semikolon als Trennzeichen)
+
+Budgetplanung
+
+Monatliches Ausgabenlimit festlegen, Verbrauch und Kategorien anzeigen
+
+Währungsrechner
+
+EUR-Beträge mit Referenzkursen der Frankfurter API in USD, CHF, GBP oder TRY umrechnen
+
+Validierung
+
+Prüfung von Beschreibung, Geldbetrag, Datum und Kategorie sowie Fehlermeldungen
+
+Responsive Design
+
+Anpassung an Desktop- und Smartphone-Bildschirme
+
+Speicherung
+
+Buchungen und Monatsbudgets über Express in SQLite; Übernahme älterer Browserdaten möglich
+
+Navigation: Die Anwendung verwendet clientseitiges Hash-Routing: #/ (Startseite), #/dashboard, #/transactions, #/budget und #/converter.
+
+4. Technischer Aufbau
+
+Browser (React-Oberfläche)
+          |
+          | fetch('/api/...')
+          v
+Vite-Entwicklungsserver (Port 5173)
+          |
+          | /api-Proxy
+          v
+Express-Backend (Port 3001)
+          |
+          | SQL-Abfragen
+          v
+SQLite-Datei: server/data/budgetbuddy.sqlite
+
+Währungsrechner: Browser -> Frankfurter API (Internet)
+
+Das React-Frontend verwaltet die Anzeige und Benutzerinteraktionen. Die Hooks useSqliteTransactions.js und useSqliteBudgets.js kommunizieren mit der REST-API. Das Backend verarbeitet HTTP-Anfragen und speichert Daten in einer lokalen SQLite-Datenbank. Die Datenbank wird beim Start des Backends angelegt, falls sie noch nicht existiert.
+
+Datenmodell
+
+transactions
+
+id – eindeutige Buchungs-ID (Text, Primärschlüssel)
+
+title – Beschreibung
+
+amount_cents – Betrag in Cent (Ganzzahl)
+
+category – Kategorie
+
+date – Datum (YYYY-MM-DD)
+
+type – income oder expense
+
+budgets
+
+month – Monat (YYYY-MM, Primärschlüssel)
+
+amount_cents – Monatsbudget in Cent (Ganzzahl)
+
+Beträge werden in der Datenbank als ganze Centwerte abgelegt, um Rundungsprobleme durch Fließkommazahlen zu verringern.
+
+REST-Endpunkte
+
+Methode
+
+Endpunkt
+
+Zweck
+
+GET
+
+/api/health
+
+Status des Backends
+
+GET
+
+/api/transactions
+
+Buchungen auslesen
+
+POST
+
+/api/transactions
+
+Buchung anlegen
+
+PUT
+
+/api/transactions/:id
+
+Buchung bearbeiten
+
+DELETE
+
+/api/transactions/:id
+
+Buchung löschen
+
+GET
+
+/api/budgets
+
+Monatsbudgets auslesen
+
+PUT
+
+/api/budgets/:month
+
+Monatsbudget speichern/aktualisieren
+
+Beispiel: http://localhost:3001/api/health liefert bei laufendem Backend einen JSON-Status. Über den Vite-Proxy sind dieselben API-Pfade auch unter http://localhost:5173/api/... erreichbar.
+
+5. Externe API: Währungsrechner
+
+Die Komponente src/components/CurrencyConverter.jsx lädt Referenzwechselkurse über die Frankfurter API, z. B. über https://api.frankfurter.dev/v2/rate/eur/usd.
+
+Verwendet fetch, async/await, useEffect und useState.
+
+Zeigt den Kurs, das zugehörige Kursdatum und die berechnete Umrechnung an.
+
+Behandelt Ladezustände, ungültige Eingaben und Fehler bei API-Anfragen.
+
+Zeigt Referenzkurse an, keine sekundengenauen Bank- oder Handelskurse.
+
+API-Dokumentation: https://frankfurter.dev/
+
+6. CSV-Import und -Export
+
+Der CSV-Export berücksichtigt die aktuell ausgewählten Such- und Filterkriterien. Die Datei ist für die Verwendung mit deutschsprachigen Tabellenprogrammen mit Semikolon getrennt und UTF-8-kodiert.
+
+Erwartete CSV-Spalten in dieser Reihenfolge:
+
+Datum;Typ;Beschreibung;Kategorie;Betrag (EUR)
+30.10.2026;Ausgabe;Wocheneinkauf;Lebensmittel;-25,50
+30.10.2026;Einnahme;Nebenjob;Gehalt;250,00
+
+Der Import prüft unter anderem Datumsformat, Buchungstyp, Kategorien und Beträge. Er akzeptiert höchstens 2.000 Buchungen je Datei und Dateien bis 1 MB. Bereits vorhandene identische Buchungen werden beim Import anhand ihrer Inhalte übersprungen. Übernommene Einträge werden in SQLite gespeichert.
+
+7. Datenübernahme, Speicherung und Datenschutz
+
+SQLite ist die reguläre Datenquelle für Buchungen und Monatsbudgets.
+
+Ältere Einträge aus einer früheren localStorage-Version können über die Schaltflächen der Buchungs- bzw. Budgetseite nach SQLite kopiert werden.
+
+Vorhandene SQLite-Monatsbudgets haben Vorrang vor alten Browserwerten. Die vorherigen Browserdaten werden bei dieser Migration nicht automatisch gelöscht.
+
+Es gibt keine automatische Synchronisierung zwischen verschiedenen Rechnern. Jede lokale Backend-Installation besitzt ihre eigene Datenbank.
+
+Beim Klonen aus GitHub wird die bisherige persönliche SQLite-Datei nicht mitgeliefert. Auf einem neuen Rechner wird eine neue, zunächst leere Datenbank erzeugt.
+
+Der frühere Demo-Reset ist im SQLite-Modus derzeit absichtlich deaktiviert, damit Datenbankeinträge nicht versehentlich gelöscht werden.
+
+Es gibt keine Benutzerverwaltung und keine Bankanbindung. Das Backend ist für die lokale Studien-Demo vorgesehen, nicht für den ungeschützten Betrieb im öffentlichen Internet.
+
+Datensicherung: Das Backend vor dem Kopieren der Datei server/data/budgetbuddy.sqlite beenden. Diese Datei enthält die lokalen Buchungen und Budgets. Die Datei gehört nicht ins Git-Repository; server/data/ muss in .gitignore stehen.
+
+8. Projektstruktur
+
 BudgetBuddy/
-├── index.html                   HTML-Einstiegspunkt
-├── package.json                 npm-Pakete und Skripte
-├── vite.config.js               Entwicklungsserver
-├── public/favicon.svg           App-Symbol
+├── public/
+│   └── favicon.svg
+├── server/
+│   ├── index.js                     Express-Endpunkte und SQLite-Abfragen
+│   └── data/
+│       └── budgetbuddy.sqlite       Lokale Datenbank (generiert, nicht committen)
 ├── src/
-│   ├── main.jsx                 React-Startpunkt
-│   ├── App.jsx                  Routing, Seiten, State und Transaktionen
-│   ├── data.js                  Kategorien, Beispieldaten und Formatierung
-│   ├── styles.css               Design + Responsiveness
+│   ├── components/
+│   │   ├── Charts.jsx               Diagramme und Budgetfortschritt
+│   │   ├── CurrencyConverter.jsx    Frankfurter-API und Umrechnung
+│   │   ├── Icon.jsx                 Wiederverwendbare Icons
+│   │   ├── TransactionForm.jsx      Eingabeformular und Validierung
+│   │   └── Transactions.jsx         Buchungsübersicht, Filter, CSV
 │   ├── hooks/
-│   │   └── useLocalStorage.js   Speichern im Browser
-│   └── components/
-│       ├── Icon.jsx             Wiederverwendbare Symbole
-│       ├── TransactionForm.jsx  Dialog mit Validierung
-│       ├── Transactions.jsx     Listen und Filter
-│       └── Charts.jsx           Diagramme und Fortschrittsanzeigen
+│   │   ├── useLocalStorage.js       Hook aus der ursprünglichen Browser-Version
+│   │   ├── useSqliteTransactions.js Buchungs-CRUD und Datenübernahme
+│   │   └── useSqliteBudgets.js      Budget-Speicherung und Datenübernahme
+│   ├── App.jsx                      Seiten, Routing und Komponentenverknüpfung
+│   ├── data.js                      Kategorien, Hilfsfunktionen und Demodaten
+│   ├── main.jsx                     React-Einstiegspunkt
+│   └── styles.css                   Layout und responsives Design
+├── .gitignore
+├── index.html
+├── package.json                    Abhängigkeiten und npm-Skripte
+├── package-lock.json               Fixierte Paketauflösung
+├── vite.config.js                  Vite und API-Proxy
 └── README.md
-```
 
-## 6. Code bei der Präsentation erklären
+Der Ordner node_modules/ wird durch npm install erzeugt; dist/ durch npm run build. Beide gehören normalerweise nicht ins Repository.
 
-1. **`App.jsx`**: Hash-Navigation (`#/dashboard`, `#/transactions`, `#/budget`), `useState`, Datenfluss und React-Komponenten.
-2. **`TransactionForm.jsx`**: Kontrollierte Formfelder (`value`/`onChange`), `onSubmit` und Validierung.
-3. **`Transactions.jsx`**: Filtern und Rendern der Liste (`filter`, `map`).
-4. **`Charts.jsx` / `useLocalStorage.js`**: Budgetberechnung, Kategorien-Diagramm, lokales Speichern (`localStorage`).
+9. Tests und Vorführung
 
-Jedes Gruppenmitglied sollte den gesamten Datenfluss grundlegend verstehen und die eigene Komponente im Code erklären können.
+Für eine kurze Demonstration im Modul Web-Programmierung:
 
-## 7. Zusammenarbeit mit Git
+Im Hauptordner npm.cmd install (bei erstmaliger Einrichtung) und npm.cmd run dev ausführen.
 
-```bash
-git init
-git add .
-git commit -m "BudgetBuddy: erste funktionierende Version"
-```
+Die Startseite öffnen und anschließend zum Dashboard wechseln.
 
-Anschließend ein gemeinsames Repository auf GitHub erstellen und den dort angezeigten Befehlen zum Verbinden folgen. Den Ordner `node_modules/` **nicht** committen (siehe `.gitignore`).
+Eine Buchung hinzufügen, bearbeiten und löschen. Danach über /api/transactions prüfen, dass die Änderung auch im Backend sichtbar ist.
+
+Buchungen suchen/filtern und als CSV exportieren; eine passende CSV-Datei importieren.
+
+Monatsbudget auf der Budgetplanungsseite ändern und über /api/budgets die SQLite-Speicherung nachweisen.
+
+Im Währungsrechner eine Zielwährung auswählen und den abgerufenen Kurs samt Kursdatum zeigen (Internetverbindung erforderlich).
+
+Mobile Ansicht (z. B. 375 px) und Eingabevalidierung vorführen.
+
+npm.cmd run build erfolgreich ausführen.
+
+Stand der manuellen Tests: Der gemeinsame Start mit npm.cmd run dev, die CRUD-Operationen, die SQLite-Anbindung, die API-Umrechnung, die Eingabevalidierung und der Frontend-Build wurden im Projektverlauf getestet. Eine unabhängige Neuinstallation auf einem anderen Rechner ist noch ausstehend.
+
+10. Häufige Probleme
+
+Meldung / Symptom
+
+Lösung
+
+ERR_CONNECTION_REFUSED auf Port 5173
+
+Entwicklungsserver mit npm.cmd run dev starten und Terminal offen lassen.
+
+Port 5173 is in use
+
+Bereits laufende Vite-Instanz beenden; notfalls die im Terminal angezeigte alternative Adresse verwenden.
+
+EADDRINUSE auf Port 3001
+
+Bereits gestartetes Backend beenden; nicht parallel ein zweites Backend starten.
+
+Cannot GET/POST/PUT ...
+
+Prüfen, ob der aktuelle Backend-Prozess läuft; nach Änderungen an server/index.js neu starten.
+
+Failed to resolve import ...
+
+Prüfen, ob die importierte Datei im angegebenen Ordner liegt und exakt so heißt.
+
+Daten fehlen auf einem anderen PC
+
+Die SQLite-Datei wird nicht über Git synchronisiert; dort entsteht zunächst eine leere Datenbank.
+
+Wechselkurs wird nicht geladen
+
+Internetverbindung und Erreichbarkeit der externen API prüfen.
+
+11. Zusammenarbeit und Hinweise zur Abgabe
+
+Der Quellcode wird in einem privaten GitHub-Repository verwaltet. Bei der Zusammenarbeit Änderungen vorzugsweise in eigenen Branches entwickeln und vor der Zusammenführung testen. Ins Repository gehören Quellcode, package.json, package-lock.json, README und die Backend-Dateien, jedoch weder node_modules/, dist/ noch lokale SQLite-Daten oder Zugangsdaten.
+
+Grenzen der aktuellen Version: Lokale Nutzung ohne Benutzerkonten, keine Bankanbindung, keine Mehrbenutzer-Synchronisation, keine produktive Serverbereitstellung. Diese Punkte sind bewusst nicht Bestandteil des Studienprototyps.

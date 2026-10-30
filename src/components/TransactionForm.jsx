@@ -19,25 +19,76 @@ export default function TransactionForm({ transaction, onSave, onClose, selected
   }, [onClose]);
 
   function submit(event) {
-    event.preventDefault();
-    const numeric = Number(amount);
-    if (title.trim().length < 2) {
-      setError('Bitte gib eine Beschreibung mit mindestens 2 Zeichen ein.');
-      return;
-    }
-    if (!Number.isFinite(numeric) || numeric <= 0 || numeric > 1_000_000) {
-      setError('Bitte gib einen gültigen Betrag zwischen 0,01 € und 1.000.000 € ein.');
-      return;
-    }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(new Date(`${date}T12:00:00`).getTime())) {
-      setError('Bitte wähle ein gültiges Datum aus.');
-      return;
-    }
-    onSave({
-      ...(editing ? { id: transaction.id } : {}),
-      title: title.trim(), amount: Math.round(numeric * 100) / 100, category, date, type,
-    });
+  event.preventDefault();
+
+  setError('');
+
+  const cleanTitle = title.trim();
+  const numeric = Number(amount);
+
+  // 1. Beschreibung überprüfen
+  if (cleanTitle.length < 2 || cleanTitle.length > 70) {
+    setError('Die Beschreibung muss zwischen 2 und 70 Zeichen lang sein.');
+    return;
   }
+
+  // 2. Betrag überprüfen
+  if (
+    amount.trim() === '' ||
+    !Number.isFinite(numeric) ||
+    numeric < 0.01 ||
+    numeric > 1_000_000
+  ) {
+    setError('Bitte gib einen Betrag zwischen 0,01 € und 1.000.000 € ein.');
+    return;
+  }
+
+  // 3. Maximal zwei Nachkommastellen zulassen
+  if (
+    Math.abs(numeric * 100 - Math.round(numeric * 100)) > 0.0000001
+  ) {
+    setError('Der Betrag darf maximal zwei Nachkommastellen haben.');
+    return;
+  }
+
+  // 4. Datum überprüfen
+  const dateParts = date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+
+  const parsedDate = dateParts
+    ? new Date(`${date}T12:00:00Z`)
+    : null;
+
+  if (
+    !dateParts ||
+    Number.isNaN(parsedDate.getTime()) ||
+    parsedDate.getUTCFullYear() !== Number(dateParts[1]) ||
+    parsedDate.getUTCMonth() + 1 !== Number(dateParts[2]) ||
+    parsedDate.getUTCDate() !== Number(dateParts[3])
+  ) {
+    setError('Bitte gib ein gültiges Kalenderdatum ein.');
+    return;
+  }
+
+  // 5. Kategorie überprüfen
+  const validCategory = categories.some(
+    item => item.name === category
+  );
+
+  if (!validCategory) {
+    setError('Bitte wähle eine gültige Kategorie aus.');
+    return;
+  }
+
+  // 6. Buchung speichern
+  onSave({
+    ...(editing ? { id: transaction.id } : {}),
+    title: cleanTitle,
+    amount: Math.round(numeric * 100) / 100,
+    category,
+    date,
+    type,
+  });
+}
 
   return (
     <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
