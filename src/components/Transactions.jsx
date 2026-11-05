@@ -100,7 +100,30 @@ export default function Transactions({ rows, selectedMonth, onAdd, onEdit, onDel
       const imported = parseTransactionsCsv(await file.text());
       if (imported.length === 0) throw new Error('Die CSV-Datei enthält keine Buchungen.');
       const { added, skipped } = await onImport(imported);
-      setImportMessage(`${added} Buchung(en) importiert. ${skipped} bereits vorhandene Buchung(en) übersprungen.`);
+      // Monate der importierten CSV-Datei ermitteln
+const months = [
+  ...new Set(imported.map(item => item.date.slice(0, 7)))
+].sort();
+
+// Monatsnamen lesbar darstellen
+const monthNames = months.map(month =>
+  new Intl.DateTimeFormat('de-DE', {
+    month: 'long',
+    year: 'numeric'
+  }).format(new Date(`${month}-01T12:00:00`))
+).join(', ');
+
+// Prüfen, ob Buchungen aus anderen Monaten enthalten sind
+const otherMonths = months.some(month => month !== selectedMonth);
+
+// Erfolgsmeldung anzeigen
+setImportMessage(
+  `${added} Buchung(en) importiert, ${skipped} übersprungen. ` +
+  `CSV enthält Buchungen für: ${monthNames}. ` +
+  (otherMonths
+    ? 'Um Buchungen aus anderen Monaten zu sehen, wähle oben den entsprechenden Monat.'
+    : '')
+);
     } catch (error) {
       setImportMessage(`Import fehlgeschlagen: ${error.message}`);
     } finally {

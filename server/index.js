@@ -2,6 +2,7 @@ import express from 'express';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '../src/data.js';
 
 // Express-Server erstellen
 const app = express();
@@ -38,6 +39,58 @@ db.exec(`
   )
 `);
 
+// Dieselben erlaubten Kategorien wie im React-Frontend verwenden.
+const allowedCategories = {
+  expense: new Set(EXPENSE_CATEGORIES.map(item => item.name)),
+  income: new Set(INCOME_CATEGORIES.map(item => item.name)),
+};
+
+// Prüft das Kalenderdatum und verhindert z. B. den 30. Februar.
+function isValidCalendarDate(value) {
+  if (typeof value !== 'string') return false;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (year < 1 || month < 1 || month > 12 || day < 1) return false;
+
+  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const daysInMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  return day <= daysInMonth[month - 1];
+}
+
+function isValidAmount(value) {
+  return typeof value === 'number' &&
+    Number.isFinite(value) &&
+    value >= 0.01 &&
+    value <= 1_000_000 &&
+    Math.abs(value * 100 - Math.round(value * 100)) < 0.0000001;
+}
+
+// Gemeinsame Server-Validierung für POST und PUT.
+// Das Frontend validiert ebenfalls, aber HTTP-Anfragen können es umgehen.
+function validateTransaction(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    return 'Ungültige Buchungsdaten.';
+  }
+  const { title, amount, category, date, type } = data;
+  if (typeof title !== 'string' || title.trim().length < 2 || title.trim().length > 70) {
+    return 'Die Beschreibung muss zwischen 2 und 70 Zeichen lang sein.';
+  }
+  if (!isValidAmount(amount)) {
+    return 'Der Betrag muss zwischen 0,01 und 1.000.000 Euro liegen und maximal zwei Nachkommastellen haben.';
+  }
+  if (!isValidCalendarDate(date)) {
+    return 'Bitte ein gültiges Kalenderdatum im Format YYYY-MM-DD angeben.';
+  }
+  if (!allowedCategories[type]?.has(category)) {
+    return 'Die Kategorie passt nicht zum gewählten Buchungstyp.';
+  }
+  return null;
+}
+
 // Test-Endpunkt
 app.get('/api/health', (req, res) => {
   res.json({
@@ -66,126 +119,61 @@ app.get('/api/transactions', (req, res) => {
 // Neue Buchung in SQLite speichern
 app.post('/api/transactions', (req, res) => {
   try {
-    const { id, title, amount, category, date, type } = req.body ?? {};
+    const data = req.body;
+    const validationError = validateTransaction(data);
+    if (validationError) return res.status(400).json({ error: validationError });
 
-    if (
-      typeof title !== 'string' ||
-      title.trim().length < 2 ||
-      typeof category !== 'string' ||
-      !category.trim() ||
-      typeof date !== 'string' ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
-      !['income', 'expense'].includes(type) ||
-      typeof amount !== 'number' ||
-      !Number.isFinite(amount) ||
-      amount < 0.01 ||
-      amount > 1000000 ||
-      Math.abs(amount * 100 - Math.round(amount * 100)) > 0.0000001
-    ) {
-      return res.status(400).json({
-        error: 'Ungültige Buchungsdaten.'
-      });
+    const { id, title, amount, category, date, type } = data;
+    if (id !== undefined && (typeof id !== 'string' || !id.trim() || id.length > 128)) {
+      return res.status(400).json({ error: 'Ungültige Buchungs-ID.' });
     }
 
-    const transactionId = id || crypto.randomUUID();
+    const transactionId = id ?? crypto.randomUUID();
     const amountCents = Math.round(amount * 100);
-
-    const statement = db.prepare(`
+    db.prepare(`
       INSERT INTO transactions
       (id, title, amount_cents, category, date, type)
       VALUES (?, ?, ?, ?, ?, ?)
-    `);
-
-    statement.run(
-      transactionId,
-      title.trim(),
-      amountCents,
-      category,
-      date,
-      type
-    );
+    `).run(transactionId, title.trim(), amountCents, category, date, type);
 
     res.status(201).json({
-      id: transactionId,
-      title: title.trim(),
-      amount: amountCents / 100,
-      category,
-      date,
-      type
+      id: transactionId, title: title.trim(), amount: amountCents / 100,
+      category, date, type,
     });
-
   } catch (error) {
-    console.error('Datenbankfehler:', error);
-
-    res.status(500).json({
-      error: 'Buchung konnte nicht gespeichert werden.'
-    });
+    if (String(error.message).includes('UNIQUE constraint failed')) {
+      return res.status(409).json({ error: 'Diese Buchungs-ID existiert bereits.' });
+    }
+    console.error('Datenbankfehler beim Anlegen:', error);
+    res.status(500).json({ error: 'Buchung konnte nicht gespeichert werden.' });
   }
 });
-
 
 // Bestehende Buchung bearbeiten
 app.put('/api/transactions/:id', (req, res) => {
   try {
-    const { title, amount, category, date, type } = req.body ?? {};
+    const data = req.body;
+    const validationError = validateTransaction(data);
+    if (validationError) return res.status(400).json({ error: validationError });
 
-    if (
-      typeof title !== 'string' ||
-      title.trim().length < 2 ||
-      typeof amount !== 'number' ||
-      !Number.isFinite(amount) ||
-      amount < 0.01 ||
-      amount > 1000000 ||
-      Math.abs(amount * 100 - Math.round(amount * 100)) > 0.0000001 ||
-      typeof category !== 'string' ||
-      !category.trim() ||
-      typeof date !== 'string' ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
-      !['income', 'expense'].includes(type)
-    ) {
-      return res.status(400).json({
-        error: 'Ungültige Buchungsdaten.'
-      });
-    }
-
+    const { title, amount, category, date, type } = data;
+    const amountCents = Math.round(amount * 100);
     const result = db.prepare(`
       UPDATE transactions
-      SET title = ?,
-          amount_cents = ?,
-          category = ?,
-          date = ?,
-          type = ?
+      SET title = ?, amount_cents = ?, category = ?, date = ?, type = ?
       WHERE id = ?
-    `).run(
-      title.trim(),
-      Math.round(amount * 100),
-      category.trim(),
-      date,
-      type,
-      req.params.id
-    );
+    `).run(title.trim(), amountCents, category, date, type, req.params.id);
 
     if (result.changes === 0) {
-      return res.status(404).json({
-        error: 'Buchung nicht gefunden.'
-      });
+      return res.status(404).json({ error: 'Buchung nicht gefunden.' });
     }
-
     res.json({
-      id: req.params.id,
-      title: title.trim(),
-      amount: Math.round(amount * 100) / 100,
-      category: category.trim(),
-      date,
-      type
+      id: req.params.id, title: title.trim(), amount: amountCents / 100,
+      category, date, type,
     });
-
   } catch (error) {
-    console.error('Fehler beim Bearbeiten:', error);
-
-    res.status(500).json({
-      error: 'Buchung konnte nicht bearbeitet werden.'
-    });
+    console.error('Datenbankfehler beim Bearbeiten:', error);
+    res.status(500).json({ error: 'Buchung konnte nicht bearbeitet werden.' });
   }
 });
 
@@ -244,11 +232,7 @@ app.put('/api/budgets/:month', (req, res) => {
 
     if (
       !/^\d{4}-(0[1-9]|1[0-2])$/.test(month) ||
-      typeof amount !== 'number' ||
-      !Number.isFinite(amount) ||
-      amount < 0.01 ||
-      amount > 1000000 ||
-      Math.abs(amount * 100 - Math.round(amount * 100)) > 0.0000001
+      !isValidAmount(amount)
     ) {
       return res.status(400).json({
         error: 'Ungültiges Monatsbudget.'

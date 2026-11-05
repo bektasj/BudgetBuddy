@@ -142,7 +142,11 @@ export default function useSqliteTransactions() {
   }
 
   async function migrateBrowserData() {
-    if (migrating || imported || browserRows.length === 0) return;
+    if (migrating || browserRows.length === 0) return;
+
+    // Erneute Migration erlauben, wenn SQLite leer ist.
+    if (imported && transactions.length > 0) return;
+
     if (!window.confirm(
       `${browserRows.length} Browser-Buchungen nach SQLite kopieren? ` +
       'Die ursprünglichen Browserdaten werden NICHT gelöscht.',
@@ -165,7 +169,9 @@ export default function useSqliteTransactions() {
     status,
     notice,
     browserRowsCount: browserRows.length,
-    needsMigration: !imported && browserRows.length > 0,
+    needsMigration:
+  browserRows.length > 0 &&
+  (!imported || (status === 'ready' && transactions.length === 0)),
     migrating,
     migrateBrowserData,
     saveTransaction,
